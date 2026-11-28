@@ -49,6 +49,7 @@ h1{margin:8px 0;font-size:30px}
 .panel{background:white;border:1px solid #dce3de;border-radius:16px;overflow:hidden}
 .maphead{flex-wrap:wrap;padding:14px;border-bottom:1px solid #e2e8e3;display:flex;justify-content:space-between;gap:10px;align-items:center}
 button{padding:9px 12px;border:1px solid #d4ddd7;border-radius:8px;cursor:pointer;background:#f7f9f7}
+#snowBtn[aria-pressed="true"]{background:#dceefc;border-color:#1677c8;color:#0b4f8a}
 .mapwrap{height:70vh;min-height:420px}
 #map{height:100%;width:100%}
 .sidebar{padding:16px}
@@ -89,7 +90,9 @@ button{padding:9px 12px;border:1px solid #d4ddd7;border-radius:8px;cursor:pointe
   <button id="dalenBtn" type="button">Dalen</button>
   <button id="gaupneBtn" type="button">Gaupne</button>
   <button id="korgenBtn" type="button">Korgen</button>
-  <button id="snowBtn" type="button" aria-pressed="false" title="Åpne dagens snødybdekart fra SeNorge">❄ Snødybde nå</button>
+  <button id="snowBtn" type="button" aria-pressed="false" title="Vis snødybde målt av MET">❄ Snødybde nå</button>
+  <button id="tempBtn" type="button" aria-pressed="false" title="Vis temperatur målt av MET">❄ Temperatur </button>
+  <button id="vindBtn" type="button" aria-pressed="false" title="Vindmøller">❄ Vindmøller </button>
 </div>
   
 <div class="mapwrap">
@@ -504,10 +507,79 @@ document.getElementById('saudaBtn').addEventListener('click', showSauda);
 document.getElementById('dalenBtn').addEventListener('click', showDalen);
 document.getElementById('gaupneBtn').addEventListener('click', showGaupne);
 document.getElementById('korgenBtn').addEventListener('click', showKorgen);
-// SeNorge viser oppdaterte modellberegninger av snødybde.
-// Åpnes i egen fane for å unngå å miste valgt område i kraftverkskartet.
-document.getElementById('snowBtn').addEventListener('click', () => {
-  window.open('https://www.senorge.no/', '_blank', 'noopener,noreferrer');
+
+// ❄ Snødybde nå – målinger fra MET (fra vaerdata.json som lag_kart.R lager)
+const SNOW_URL = 'vaerdata.json';
+const SNOW_MAX_AGE_MS = 48 * 3600 * 1000;
+const snowLayer = L.layerGroup();
+let snowLoaded = false;
+const snowBtn = document.getElementById('snowBtn');
+
+function snowEsc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+async function loadSnow() {
+  const res = await fetch(SNOW_URL + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) throw new Error('Fant ikke ' + SNOW_URL + ' (HTTP ' + res.status + ')');
+  const data = await res.json();
+  const now = Date.now();
+  const obs = (data.snow || []).filter(s =>
+    Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon)) &&
+    s.snow !== null && s.snow !== undefined &&
+    (now - new Date(s.time).getTime()) <= SNOW_MAX_AGE_MS
+  );
+
+  snowLayer.clearLayers();
+  obs.forEach(s => {
+    const cm = Number(s.snow);
+    const bare = cm < 1;                       // negativ verdi = snøfritt
+    const txt = bare ? 'Snøfritt' : Math.round(cm) + ' cm';
+    const moh = Number.isFinite(Number(s.moh)) && s.moh !== null ? Math.round(Number(s.moh)) + ' moh.' : 'høyde ukjent';
+    const tid = new Date(s.time).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' });
+
+    L.circleMarker([Number(s.lat), Number(s.lon)], {
+      pane: 'bluePoints',
+      radius: bare ? 5 : 7,
+      color: bare ? '#8a8f94' : '#0b4f8a',
+      weight: 2,
+      fillColor: bare ? '#d9dcdf' : '#ffffff',
+      fillOpacity: 1
+    })
+      .bindTooltip('❄ ' + txt + ' · ' + moh, { direction: 'top' })
+      .bindPopup(
+        '<strong>' + snowEsc(s.name) + '</strong><br>' +
+        'Snødybde: <strong>' + txt + '</strong><br>' +
+        'Høyde: ' + moh + '<br>' +
+        'Målt: ' + tid + '<br>' +
+        '<span style="font-size:11px;color:#52635a">Kilde: MET Norge / Frost</span>'
+      )
+      .addTo(snowLayer);
+  });
+
+  snowBtn.title = 'Snødybde fra ' + obs.length + ' MET-stasjoner (siste 48 timer)';
+  snowLoaded = true;
+}
+
+snowBtn.addEventListener('click', async () => {
+  if (map.hasLayer(snowLayer)) {
+    map.removeLayer(snowLayer);
+    snowBtn.setAttribute('aria-pressed', 'false');
+    return;
+  }
+  const label = snowBtn.textContent;
+  try {
+    if (!snowLoaded) {
+      snowBtn.textContent = '❄ Laster …';
+      await loadSnow();
+    }
+    snowLayer.addTo(map);
+    snowBtn.setAttribute('aria-pressed', 'true');
+  } catch (err) {
+    alert('Klarte ikke å hente snødybde: ' + err.message);
+  } finally {
+    snowBtn.textContent = label;
+  }
 });
 
 function renderList() {
