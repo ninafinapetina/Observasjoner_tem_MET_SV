@@ -20,6 +20,10 @@
   line-height: 20px;
 }
 
+  /* Hjerter på vindmøllene */
+  .heart-icon{background:transparent;border:0;filter:drop-shadow(0 1px 2px #0006)}
+  .heart-label{font-weight:700;font-size:11px;padding:1px 6px}
+
 /* Faste navn over blå prikker, uten hvit tooltip-boks */
 .point-name-label {
   background: transparent !important;
@@ -671,6 +675,7 @@ function renderList() {
   const q = document.getElementById('search').value.toLocaleLowerCase('no');
   const list = document.getElementById('list');
   list.innerHTML = '';
+    if (windMode) { renderWindList(list, q.trim()); return; }
 
   // Søk alltid på tvers av alle grupper, uavhengig av valgt kartvisning.
   if (q.trim()) {
