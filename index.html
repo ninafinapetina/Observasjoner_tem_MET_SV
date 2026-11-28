@@ -593,7 +593,7 @@ snowBtn.addEventListener('click', async () => {
 });
 
 // 💨 Statkraft vindparker – hjerter i kartet og info i listen
-const Parks = [
+const windParks = [
   {id:'KOR', name:'Korkeakangas',    area:'FI',  lat:62.91166667, lon:24.56333333, hub:155, elev:194},
   {id:'ALI', name:'Amot-Lingbo',     area:'SE2', lat:61.0875,     lon:16.39277778, hub:112, elev:340},
   {id:'BJH', name:'Bjorkhojden',     area:'SE2', lat:63.40361111, lon:16.15472222, hub:115, elev:572},
@@ -612,7 +612,7 @@ const heartIcon = L.divIcon({
   html: '<svg viewBox="0 0 24 22" width="26" height="24"><path d="M12 21s-9-6.1-9-12.2C3 5.4 5.4 3 8.4 3c1.6 0 3 .8 3.6 2 .6-1.2 2-2 3.6-2C18.6 3 21 5.4 21 8.8 21 14.9 12 21 12 21z" fill="#d71920" stroke="#fff" stroke-width="1.6"/></svg>'
 });
 
-function Info(w) {
+function windInfo(w) {
   return `
     <p>${AREA_TXT[w.area] || w.area} · Site ID: ${w.id}</p>
     <p>Navhøyde: <strong>${w.hub} m</strong> over bakken<br>
@@ -621,17 +621,17 @@ function Info(w) {
        Posisjon: ${koord(w.lat)}, ${koord(w.lon)}</p>`;
 }
 
-const Layer = L.layerGroup();
-const Markers = Parks.map((w, i) =>
+let windMode = false;
+let windSelected = -1;
+
+const windLayer = L.layerGroup();
+const windMarkers = windParks.map((w, i) =>
   L.marker([w.lat, w.lon], { icon: heartIcon, pane: 'bluePoints' })
     .bindTooltip(w.name, { permanent: true, direction: 'right', className: 'heart-label' })
-    .bindPopup('<strong>' + w.name + '</strong>' + Info(w))
-    .on('click', () => show(i))
-    .addTo(Layer)
+    .bindPopup('<strong>' + w.name + '</strong>' + windInfo(w))
+    .on('click', () => showWind(i))
+    .addTo(windLayer)
 );
-
-let Mode = false;
-let Selected = -1;
 
 function showWind(i) {
   windSelected = i;
@@ -676,6 +676,7 @@ vindBtn.addEventListener('click', () => {
   }
   renderList();
 });
+
 
 function renderList() {
   const q = document.getElementById('search').value.toLocaleLowerCase('no');
